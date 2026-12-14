@@ -30,7 +30,6 @@ jobs:
           import json
           import subprocess
           import urllib.request
-          import urllib.error
 
           def get_message(commit):
               if not commit or set(commit) == {"0"}:
@@ -48,7 +47,7 @@ jobs:
               )
 
               if not match:
-                  raise Exception("Could not find chat-message paragraph.")
+                  raise Exception("Chat message paragraph not found.")
 
               content = re.sub(r"<[^>]+>", "", match.group(1))
               return html.unescape(content).strip()
@@ -77,22 +76,15 @@ jobs:
           request = urllib.request.Request(
               "https://api.resend.com/emails",
               data=json.dumps(payload).encode("utf-8"),
-              
-headers={
-    "Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-    "User-Agent": "STAR-TERRITORY-Notifications/1.0"
-},
-
+              headers={
+                  "Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
+                  "Content-Type": "application/json",
+                  "Accept": "application/json",
+                  "User-Agent": "STAR-TERRITORY-Notifications/1.0"
+              },
               method="POST"
           )
 
-          try:
-              with urllib.request.urlopen(request) as response:
-                  print("Email sent:", response.read().decode())
-          except urllib.error.HTTPError as e:
-              print("RESEND ERROR CODE:", e.code)
-              print("RESEND ERROR DETAILS:", e.read().decode())
-              raise
+          with urllib.request.urlopen(request) as response:
+              print("Email sent successfully:", response.read().decode())
           PY
