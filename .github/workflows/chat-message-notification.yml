@@ -28,9 +28,9 @@ jobs:
           import re
           import html
           import json
+          import subprocess
           import urllib.request
           import urllib.error
-          import subprocess
 
           def get_message(commit):
               if not commit or set(commit) == {"0"}:
@@ -48,7 +48,7 @@ jobs:
               )
 
               if not match:
-                  raise Exception("Could not find the chat-message paragraph.")
+                  raise Exception("Could not find chat-message paragraph.")
 
               content = re.sub(r"<[^>]+>", "", match.group(1))
               return html.unescape(content).strip()
@@ -57,10 +57,10 @@ jobs:
           new_message = get_message(os.environ["AFTER_SHA"])
 
           if old_message == new_message:
-              print("Chat message unchanged. No email sent.")
+              print("Message unchanged. No email sent.")
               exit(0)
 
-          print("Chat message changed. Sending notification...")
+          print("Message changed. Sending email...")
 
           payload = {
               "from": "STAR TERRITORY <notifications@mail.starterritory.in>",
@@ -84,12 +84,11 @@ jobs:
               method="POST"
           )
 
-       try:
-    with urllib.request.urlopen(request) as response:
-        print("Email sent successfully:", response.read().decode())
-
-except urllib.error.HTTPError as e:
-    print("RESEND ERROR CODE:", e.code)
-    print("RESEND ERROR DETAILS:", e.read().decode())
-    raise
+          try:
+              with urllib.request.urlopen(request) as response:
+                  print("Email sent:", response.read().decode())
+          except urllib.error.HTTPError as e:
+              print("RESEND ERROR CODE:", e.code)
+              print("RESEND ERROR DETAILS:", e.read().decode())
+              raise
           PY
