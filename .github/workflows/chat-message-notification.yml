@@ -1,0 +1,88 @@
+
+name: STAR TERRITORY Message Notification
+
+on:
+  push:
+    paths:
+      - "index.html"
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check message and send email
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NOTIFY_TO_EMAIL: ${{ secrets.NOTIFY_TO_EMAIL }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import html
+          import json
+          import urllib.request
+          import subprocess
+
+          def get_message(commit):
+              if not commit or set(commit) == {"0"}:
+                  return ""
+
+              source = subprocess.check_output(
+                  ["git", "show", f"{commit}:index.html"],
+                  text=True
+              )
+
+              match = re.search(
+                  r'<p\b[^>]*class=["\'][^"\']*\bchat-message\b[^"\']*["\'][^>]*>(.*?)</p>',
+                  source,
+                  re.IGNORECASE | re.DOTALL
+              )
+
+              if not match:
+                  raise Exception("Could not find the chat-message paragraph.")
+
+              content = re.sub(r"<[^>]+>", "", match.group(1))
+              return html.unescape(content).strip()
+
+          old_message = get_message(os.environ["BEFORE_SHA"])
+          new_message = get_message(os.environ["AFTER_SHA"])
+
+          if old_message == new_message:
+              print("Chat message unchanged. No email sent.")
+              exit(0)
+
+          print("Chat message changed. Sending notification...")
+
+          payload = {
+              "from": "STAR TERRITORY <notifications@mail.starterritory.in>",
+              "to": [os.environ["NOTIFY_TO_EMAIL"]],
+              "subject": "STAR TERRITORY - Message Updated",
+              "html": (
+                  "<h2>STAR TERRITORY Message Updated</h2>"
+                  "<p>The chat message has been changed.</p>"
+                  f"<p><b>Previous:</b> {html.escape(old_message)}</p>"
+                  f"<p><b>New:</b> {html.escape(new_message)}</p>"
+              )
+          }
+
+          request = urllib.request.Request(
+              "https://api.resend.com/emails",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+
+          with urllib.request.urlopen(request) as response:
+              print("Email sent successfully:", response.read().decode())
+          PY
