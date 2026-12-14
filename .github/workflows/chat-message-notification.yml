@@ -29,6 +29,7 @@ jobs:
           import html
           import json
           import urllib.request
+          import urllib.error
           import subprocess
 
           def get_message(commit):
@@ -83,6 +84,12 @@ jobs:
               method="POST"
           )
 
-          with urllib.request.urlopen(request) as response:
-              print("Email sent successfully:", response.read().decode())
+       try:
+    with urllib.request.urlopen(request) as response:
+        print("Email sent successfully:", response.read().decode())
+
+except urllib.error.HTTPError as e:
+    print("RESEND ERROR CODE:", e.code)
+    print("RESEND ERROR DETAILS:", e.read().decode())
+    raise
           PY
